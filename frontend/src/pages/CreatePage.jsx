@@ -1,11 +1,10 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowLeftIcon } from "lucide-react";
 import toast from "react-hot-toast";
-import axios from "axios";
-import api from "../lib/axios";
+import api, { errorMessage } from "../lib/axios";
 
-const createPage = () => {
+const CreatePage = () => {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,18 +25,10 @@ const createPage = () => {
         title,
         content,
       });
-      toast.success("Note craeted successfully!");
+      toast.success("Note created successfully!");
       navigate("/");
     } catch (error) {
-      console.log("Error creating note", error);
-      if (error.response.status === 429) {
-        toast.error("Slow down! You're creating notes too fast", {
-          duration: 4000,
-          icon: "💀",
-        });
-      } else {
-        toast.error("Failed to create note");
-      }
+      toast.error(errorMessage(error, "Failed to create note"));
     } finally {
       setLoading(false);
     }
@@ -53,27 +44,31 @@ const createPage = () => {
           </Link>
           <div className="card bg-base-100">
             <div className="card-body">
-              <h2 className="card-title text-2xl mb-4">Create New Notes</h2>
+              <h2 className="card-title text-2xl mb-4">Create New Note</h2>
               <form onSubmit={handleSubmit}>
                 <div className="form-control mb-4">
-                  <label className="label">
+                  <label className="label" htmlFor="title">
                     <span className="label-text">Title</span>
                   </label>
                   <input
                     type="text"
                     placeholder="Note Title"
                     className="input input-bordered"
+                    id="title"
+                    disabled={loading}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
                 </div>
                 <div className="form-control mb-4">
-                  <label className="label">
+                  <label className="label" htmlFor="content">
                     <span className="label-text">Content</span>
                   </label>
                   <textarea
                     placeholder="Write your note here..."
                     className="textarea textarea-bordered h-32"
+                    id="content"
+                    disabled={loading}
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                   />
@@ -96,4 +91,4 @@ const createPage = () => {
   );
 };
 
-export default createPage;
+export default CreatePage;

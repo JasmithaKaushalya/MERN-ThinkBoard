@@ -1,48 +1,40 @@
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
-import path from "path";
+import "dotenv/config";
+import path from "node:path";
 
 import notesRoutes from "./routes/notesRoutes.js";
 import { connectDB } from "./config/db.js";
 import rateLimiter from "./middleware/rateLimiter.js";
 
-dotenv.config();
-
 const app = express();
 const PORT = process.env.PORT || 5001;
-const __dirname = path.resolve();
+const production = process.env.NODE_ENV === "production";
+const frontend = path.resolve(import.meta.dirname, "../../frontend/dist");
 
-//middleware
-
-if (process.env.NODE_ENV !== "production") {
-  app.use(
-    cors({
-      origin: "http://localhost:5173",
-    }),
-  );
+if (!production) {
+  app.use(cors({ origin: ["http://localhost:5173", "http://127.0.0.1:5173"] }));
 }
 
-app.use(express.json()); // this middleware will parse JSON bodies: req.body
-app.use(rateLimiter);
+app.use("/api/notes", rateLimiter, express.json(), notesRoutes);
+app.use("/api", (req, res) => res.status(404).json({ message: "API route not found" }));
 
-app.use((req, res, next) => {
-  console.log(`Req method is ${req.method} & Req URL is ${req.url}`);
-  next();
+app.use(express.static(frontend));
+app.get("*", (req, res) => {
+  res.sendFile(path.join(frontend, "index.html"));
 });
 
-app.use("/api/notes", notesRoutes);
-
-if (process.env.NODE_ENV === "production") {
-  app.use(express.static(path.join(__dirname, "../frontend/dist")));
-
-  app.get("*", (req, res) => {
-    res.sendFile(path.join(__dirname, "../frontend", "dist", "index.html"));
-  });
-}
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err.status === 413) return res.status(413).json({ message: "This note is too large." });
+  if (err.status === 400) return res.status(400).json({ message: "Invalid request." });
+  if (err.status === 404) return res.status(404).send("Run npm run build from the project folder.");
+  res.status(500).json({ message: "Internal server error" });
+});
 
 connectDB().then(() => {
-  app.listen(PORT, () => {
-    console.log("Server started on PORT:", PORT);
+  const host = production ? "0.0.0.0" : "127.0.0.1";
+  app.listen(PORT, host, () => {
+    console.log(production ? "Server started on port " + PORT : "Open http://127.0.0.1:" + PORT);
   });
 });
